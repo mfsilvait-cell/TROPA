@@ -13,3 +13,6 @@ Compile com `npm run build`, copie `frontend/dist` para `backend/static`, config
 
 ## Deploy Railway
 Crie um serviço a partir do repositório GitHub privado com Dockerfile na raiz. Adicione volume persistente em /data. Configure DB_PATH=/data/tropa.db, COOKIE_SECURE=true e APP_ORIGIN=https://seu-dominio (sem barra final). Gere domínio público em Networking. O servidor usa PORT automaticamente. Use uma réplica enquanto utilizar SQLite. Confirme que o volume permite escrita pelo UID 10001; caso contrário ajuste as permissões do volume antes de usar. Não publique dados reais antes de homologação de segurança, backups e recuperação de conta. O build Docker não foi executado neste ambiente.
+
+## V2
+Despesas fixas: orçamento recorrente, separado do caixa realizado. Ranking mensal voluntário com valores autodeclarados, sem prêmio automático. Store: catálogo demonstrativo sem checkout. Para Render mantenha DB_PATH=/tmp/tropa.db, COOKIE_SECURE=true e APP_ORIGIN com o domínio HTTPS real. Dados em /tmp são descartáveis.
