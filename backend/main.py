@@ -82,4 +82,37 @@ def goal(u=Depends(user)):
 def setgoal(x:Goal,u=Depends(user)):
     with db() as c: c.execute('INSERT INTO goals VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET amount=excluded.amount',(u['id'],x.amount))
     return {'ok':True}
+# V2: recurring budget and voluntary leaderboard
+with db() as c:
+    c.executescript('CREATE TABLE IF NOT EXISTS fixed_costs(id INTEGER PRIMARY KEY,uid INTEGER,description TEXT,amount INTEGER); CREATE TABLE IF NOT EXISTS ranking_members(uid INTEGER PRIMARY KEY);')
+class FixedCost(BaseModel):
+    description:str=Field(min_length=1,max_length=120)
+    amount:int=Field(gt=0,le=100000000)
+class RankingConsent(BaseModel):
+    enabled:bool
+@app.get('/api/fixed')
+def fixed(u=Depends(user)):
+    with db() as c: return [dict(x) for x in c.execute('SELECT id,description,amount FROM fixed_costs WHERE uid=? ORDER BY id',(u['id'],))]
+@app.post('/api/fixed')
+def add_fixed(x:FixedCost,u=Depends(user)):
+    with db() as c: c.execute('INSERT INTO fixed_costs(uid,description,amount) VALUES(?,?,?)',(u['id'],x.description,x.amount))
+    return {'ok':True}
+@app.delete('/api/fixed/{id}')
+def remove_fixed(id:int,u=Depends(user)):
+    with db() as c: c.execute('DELETE FROM fixed_costs WHERE id=? AND uid=?',(id,u['id']))
+    return {'ok':True}
+@app.put('/api/ranking')
+def consent(x:RankingConsent,u=Depends(user)):
+    with db() as c:
+        if x.enabled: c.execute('INSERT OR IGNORE INTO ranking_members VALUES(?)',(u['id'],))
+        else: c.execute('DELETE FROM ranking_members WHERE uid=?',(u['id'],))
+    return {'ok':True}
+@app.get('/api/ranking')
+def ranking(u=Depends(user)):
+    from datetime import datetime, timezone, timedelta
+    now=datetime.now(timezone(timedelta(hours=-3))).date()
+    with db() as c:
+        enabled=bool(c.execute('SELECT 1 FROM ranking_members WHERE uid=?',(u['id'],)).fetchone())
+        rows=c.execute("SELECT e.uid,SUM(e.amount) AS amount FROM entries e JOIN ranking_members m ON m.uid=e.uid WHERE e.kind='income' AND e.day>=? AND e.day<=? GROUP BY e.uid ORDER BY amount DESC,e.uid ASC LIMIT 100",(now.replace(day=1).isoformat(),now.isoformat())).fetchall()
+    return {'enabled':enabled,'month':now.strftime('%Y-%m'),'rows':[{'alias':'Motorista '+str(x['uid']),'amount':x['amount'],'me':x['uid']==u['id']} for x in rows]}
 if Path('static').exists(): app.mount('/',StaticFiles(directory='static',html=True),name='web')
